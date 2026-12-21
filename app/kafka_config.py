@@ -6,9 +6,8 @@ Event streaming setup for asynchronous transaction processing
 from kafka import KafkaProducer, KafkaConsumer
 from kafka.errors import KafkaError
 import json
-from typing import Dict, Optional, Callable
+from typing import Callable
 from dataclasses import dataclass, asdict
-from datetime import datetime
 import logging
 
 logging.basicConfig(level=logging.INFO)
@@ -20,9 +19,11 @@ FRAUD_SCORES_TOPIC = "fraud-scores"
 ALERTS_TOPIC = "fraud-alerts"
 DISPUTES_TOPIC = "disputes"
 
+
 @dataclass
 class TransactionEvent:
     """Kafka transaction event"""
+
     transaction_id: str
     user_id: str
     amount: float
@@ -46,6 +47,7 @@ class TransactionEvent:
 @dataclass
 class FraudScoreEvent:
     """Fraud detection result event"""
+
     transaction_id: str
     fraud_probability: float
     is_fraud: bool
@@ -67,6 +69,7 @@ class FraudScoreEvent:
 @dataclass
 class FraudAlertEvent:
     """Fraud alert for user notification"""
+
     alert_id: str
     transaction_id: str
     user_id: str
@@ -118,12 +121,11 @@ class KafkaProducerService:
             return False
 
         try:
-            future = self.producer.send(
-                TRANSACTIONS_TOPIC, value=event.to_json()
-            )
+            future = self.producer.send(TRANSACTIONS_TOPIC, value=event.to_json())
             record_metadata = future.get(timeout=10)
             logger.info(
-                f"[OK] Published transaction {event.transaction_id} to partition {record_metadata.partition}"
+                f"[OK] Published transaction {event.transaction_id} "
+                f"to partition {record_metadata.partition}"
             )
             return True
         except KafkaError as e:
@@ -193,7 +195,8 @@ class KafkaConsumerService:
                 max_poll_records=100,
             )
             logger.info(
-                f"[OK] Consumer group '{self.group_id}' connected to {self.bootstrap_servers}"
+                f"[OK] Consumer group '{self.group_id}' connected "
+                f"to {self.bootstrap_servers}"
             )
         except Exception as e:
             logger.error(f"[ERROR] Failed to connect consumer: {e}")
@@ -208,7 +211,7 @@ class KafkaConsumerService:
     ):
         """
         Consume transaction events
-        
+
         Args:
             callback: Function to call for each transaction event
             timeout_ms: Consumer timeout in milliseconds
@@ -237,7 +240,9 @@ class KafkaConsumerService:
 _producer = None
 
 
-def get_kafka_producer(bootstrap_servers: str = "localhost:9092") -> KafkaProducerService:
+def get_kafka_producer(
+    bootstrap_servers: str = "localhost:9092",
+) -> KafkaProducerService:
     """Get or create global Kafka producer"""
     global _producer
     if _producer is None:

@@ -548,17 +548,17 @@ docker exec fraud-detection-postgres \
 
 ```sql
 -- Create indexes for frequent queries
-CREATE INDEX idx_transactions_user_timestamp 
+CREATE INDEX idx_transactions_user_timestamp
   ON transactions(user_id, timestamp DESC);
 
-CREATE INDEX idx_fraud_alerts_timestamp 
+CREATE INDEX idx_fraud_alerts_timestamp
   ON fraud_alerts(timestamp DESC);
 
 -- Analyze query plans
-EXPLAIN ANALYZE 
-  SELECT * FROM transactions 
-  WHERE user_id = 1 
-  ORDER BY timestamp DESC 
+EXPLAIN ANALYZE
+  SELECT * FROM transactions
+  WHERE user_id = 1
+  ORDER BY timestamp DESC
   LIMIT 20;
 ```
 

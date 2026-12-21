@@ -12,5 +12,5 @@ def test_format_usd():
 
 
 def test_format_currency():
-    assert format_currency(100, 'INR').startswith('₹')
-    assert format_currency(100, 'USD').startswith('$')
+    assert format_currency(100, "INR").startswith("₹")
+    assert format_currency(100, "USD").startswith("$")

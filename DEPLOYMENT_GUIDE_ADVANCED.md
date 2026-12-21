@@ -1,7 +1,7 @@
 # Advanced Features Deployment & Integration Guide
 
-**Version**: 2.0.0-enterprise  
-**Phase**: 10 - Advanced Features  
+**Version**: 2.0.0-enterprise
+**Phase**: 10 - Advanced Features
 **Status**: ✅ Ready for Integration
 
 ---
@@ -238,7 +238,7 @@ app = FastAPI()
 @app.post("/check-velocity")
 async def check_velocity(user_id: str, card: str, ip: str, location: str):
     velocity_engine = get_velocity_engine()
-    
+
     with TimedOperation("velocity_check") as timer:
         metrics = velocity_engine.get_velocity_metrics(
             user_id=user_id,
@@ -246,9 +246,9 @@ async def check_velocity(user_id: str, card: str, ip: str, location: str):
             ip_address=ip,
             location=location
         )
-    
+
     anomaly_score = velocity_engine.get_anomaly_score(metrics)
-    
+
     return {
         "user_id": user_id,
         "metrics": {
@@ -271,10 +271,10 @@ from app.observability_tracing import record_ml_prediction
 
 async def predict_fraud(features, transaction_id):
     ensemble = get_model_ensemble()
-    
+
     # Get both model predictions
     result = ensemble.predict_with_shadow(features, transaction_id)
-    
+
     # Record metrics
     active_pred = result["active_model"]
     record_ml_prediction(
@@ -283,7 +283,7 @@ async def predict_fraud(features, transaction_id):
         is_fraud=active_pred["is_fraud"],
         latency_ms=active_pred["latency_ms"]
     )
-    
+
     # Use only active model for decision
     if active_pred["fraud_probability"] > 0.9:
         return {"decision": "block", "reason": "High fraud score"}
@@ -309,13 +309,13 @@ async def process_transaction_complete(transaction_data):
     # Generate trace ID
     trace_id = str(uuid.uuid4())
     trace_logger = get_trace_logger()
-    
+
     with TraceContext(trace_id=trace_id, span_name="complete_transaction"):
         try:
             # 1. Velocity check
             velocity_engine = get_velocity_engine()
             trace_logger.log_event(trace_id, "velocity_check_start")
-            
+
             metrics = velocity_engine.get_velocity_metrics(
                 user_id=transaction_data["user_id"],
                 card_number=transaction_data["card"],
@@ -323,24 +323,24 @@ async def process_transaction_complete(transaction_data):
                 location=transaction_data["location"]
             )
             velocity_score = velocity_engine.get_anomaly_score(metrics)
-            trace_logger.log_event(trace_id, "velocity_check_complete", 
+            trace_logger.log_event(trace_id, "velocity_check_complete",
                                  {"score": velocity_score})
-            
+
             # 2. ML prediction
             ensemble = get_model_ensemble()
             trace_logger.log_event(trace_id, "ml_prediction_start")
-            
+
             ml_result = ensemble.predict_with_shadow(
                 features=transaction_data["features"],
                 transaction_id=transaction_data["id"]
             )
             trace_logger.log_event(trace_id, "ml_prediction_complete",
                                  {"fraud_score": ml_result["active_model"]["fraud_score"]})
-            
+
             # 3. Combine scores
             ml_score = ml_result["active_model"]["fraud_probability"]
             combined_score = (ml_score * 0.7 + velocity_score * 0.3)
-            
+
             # 4. Make decision
             if combined_score > 0.8:
                 decision = "block"
@@ -348,9 +348,9 @@ async def process_transaction_complete(transaction_data):
                 decision = "flag"
             else:
                 decision = "approve"
-            
+
             trace_logger.log_event(trace_id, "decision_made", {"decision": decision})
-            
+
             # 5. Record metrics
             record_transaction_end_to_end(
                 transaction_id=transaction_data["id"],
@@ -360,7 +360,7 @@ async def process_transaction_complete(transaction_data):
                 amount=transaction_data["amount"],
                 is_fraud=(combined_score > 0.5)
             )
-            
+
             return {
                 "transaction_id": transaction_data["id"],
                 "decision": decision,
@@ -369,7 +369,7 @@ async def process_transaction_complete(transaction_data):
                 "velocity_score": velocity_score,
                 "ml_score": ml_score
             }
-        
+
         except Exception as e:
             trace_logger.log_event(trace_id, "error", {"error": str(e)})
             raise
@@ -401,7 +401,7 @@ scrape_configs:
     static_configs:
       - targets: ['localhost:8000']
     metrics_path: '/metrics'
-    
+
   - job_name: 'ml_service'
     static_configs:
       - targets: ['localhost:8001']
@@ -447,10 +447,10 @@ from httpx import AsyncClient
 
 async def load_test():
     client = AsyncClient()
-    
+
     start = time.time()
     tasks = []
-    
+
     for i in range(100):
         task = client.post(
             "http://localhost:8000/api/transactions/ingest",
@@ -466,14 +466,14 @@ async def load_test():
             }
         )
         tasks.append(task)
-    
+
     responses = await asyncio.gather(*tasks)
     elapsed = time.time() - start
-    
+
     # Should complete 100 requests in <1 second
     assert elapsed < 1.0, f"Took {elapsed}s, expected <1s"
     assert all(r.status_code == 202 for r in responses)
-    
+
     print(f"✅ Load test passed: 100 requests in {elapsed:.2f}s")
 ```
 
@@ -484,17 +484,17 @@ import requests
 def validate_metrics():
     response = requests.get("http://localhost:8000/metrics")
     metrics = response.text
-    
+
     # Check velocity metrics
     assert "fraud_detection_velocity_check_latency_seconds" in metrics
-    
+
     # Check transaction metrics
     assert "fraud_detection_transactions_processed_total" in metrics
-    
+
     # Check ML metrics
     assert "mlops_predictions_total" in metrics
     assert "mlops_model_drift_score" in metrics
-    
+
     print("✅ All metrics registered correctly")
 ```
 
@@ -560,7 +560,7 @@ assert model is not None
 
 ---
 
-**Version**: 2.0.0-enterprise  
-**Last Updated**: January 2024  
-**Status**: ✅ Production Ready  
+**Version**: 2.0.0-enterprise
+**Last Updated**: January 2024
+**Status**: ✅ Production Ready
 **Ready for Integration**: YES

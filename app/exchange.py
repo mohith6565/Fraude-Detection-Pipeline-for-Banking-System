@@ -1,6 +1,6 @@
 import time
 import requests
-from typing import Dict, Optional
+from typing import Dict
 
 # Simple in-memory cache
 _cache = {"rates": {}, "timestamp": 0}
@@ -11,7 +11,11 @@ API_URL = "https://api.exchangerate.host/latest"
 
 def fetch_rates(base: str = "INR") -> Dict[str, float]:
     now = time.time()
-    if _cache["rates"] and now - _cache["timestamp"] < CACHE_TTL and _cache.get("base") == base:
+    if (
+        _cache["rates"]
+        and now - _cache["timestamp"] < CACHE_TTL
+        and _cache.get("base") == base
+    ):
         return _cache["rates"]
 
     try:

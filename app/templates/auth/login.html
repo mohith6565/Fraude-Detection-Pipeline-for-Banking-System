@@ -119,27 +119,27 @@
             </div>
             <h1>Welcome Back</h1>
             <p class="subtitle">Sign in to your account to access the fraud detection dashboard</p>
-            
+
             <div class="error-message" id="errorMessage"></div>
-            
+
             <form id="loginForm">
                 <div class="form-group">
                     <label for="email">Email Address</label>
                     <input type="email" id="email" name="email" required placeholder="your@email.com">
                 </div>
-                
+
                 <div class="form-group">
                     <label for="password">Password</label>
                     <input type="password" id="password" name="password" required placeholder="••••••••">
                 </div>
-                
+
                 <button type="submit" class="btn-submit">Sign In</button>
             </form>
-            
+
             <div class="auth-footer">
                 Don't have an account? <a href="/signup">Create one</a>
             </div>
-            
+
             <div style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid rgba(94, 234, 212, 0.1); font-size: 0.85rem; color: rgba(229, 238, 247, 0.5);">
                 <strong>Demo Credentials:</strong><br>
                 User: user@example.com / password123<br>
@@ -151,20 +151,20 @@
     <script>
         document.getElementById('loginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
-            
+
             const email = document.getElementById('email').value;
             const password = document.getElementById('password').value;
             const errorDiv = document.getElementById('errorMessage');
-            
+
             try {
                 const response = await fetch('/api/auth/login', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ email, password })
                 });
-                
+
                 const data = await response.json();
-                
+
                 if (data.success) {
                     document.cookie = `session_id=${data.session_id}; path=/`;
                     window.location.href = data.redirect;

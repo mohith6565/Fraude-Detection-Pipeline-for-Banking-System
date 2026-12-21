@@ -7,7 +7,7 @@ import joblib
 import numpy as np
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
-from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
+from prometheus_client import Counter, Histogram, generate_latest
 from pathlib import Path
 from typing import List
 import time
@@ -22,23 +22,23 @@ FEATURE_COLUMNS_PATH = MODELS_DIR / "feature_columns.pkl"
 model_predictions = Counter(
     "ml_predictions_total",
     "Total number of fraud detection predictions",
-    ["prediction"]
+    ["prediction"],
 )
 prediction_latency = Histogram(
     "ml_prediction_latency_seconds",
     "Latency of fraud detection predictions in seconds",
-    buckets=(0.001, 0.005, 0.01, 0.025, 0.05, 0.1)
+    buckets=(0.001, 0.005, 0.01, 0.025, 0.05, 0.1),
 )
 model_score_histogram = Histogram(
     "ml_fraud_score",
     "Distribution of fraud probability scores",
-    buckets=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)
+    buckets=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9),
 )
 
 app = FastAPI(
     title="ML Model Service",
     description="Fraud Detection Model Inference Engine",
-    version="1.0.0"
+    version="1.0.0",
 )
 
 # Global model storage
@@ -53,11 +53,18 @@ async def load_model():
     global model, scaler, feature_columns
 
     if not MODEL_PATH.exists():
-        raise RuntimeError(f"Model not found at {MODEL_PATH}. Run ml_training.py first.")
+        raise RuntimeError(
+            f"Model not found at {MODEL_PATH}. Run ml_training.py first."
+        )
     if not SCALER_PATH.exists():
-        raise RuntimeError(f"Scaler not found at {SCALER_PATH}. Run ml_training.py first.")
+        raise RuntimeError(
+            f"Scaler not found at {SCALER_PATH}. " "Run ml_training.py first."
+        )
     if not FEATURE_COLUMNS_PATH.exists():
-        raise RuntimeError(f"Feature columns not found at {FEATURE_COLUMNS_PATH}. Run ml_training.py first.")
+        raise RuntimeError(
+            f"Feature columns not found at {FEATURE_COLUMNS_PATH}. "
+            "Run ml_training.py first."
+        )
 
     print("[INFO] Loading ML model, scaler, and feature columns...")
     model = joblib.load(MODEL_PATH)
@@ -69,12 +76,14 @@ async def load_model():
 
 class TransactionFeatures(BaseModel):
     """Transaction features for fraud detection"""
+
     features: List[float]  # Raw features (V1-V28, Amount)
     transaction_id: str = None
 
 
 class FraudScoreResponse(BaseModel):
     """Fraud detection response"""
+
     transaction_id: str
     fraud_probability: float
     is_fraud: bool
@@ -85,11 +94,13 @@ class FraudScoreResponse(BaseModel):
 
 class BulkScoringRequest(BaseModel):
     """Bulk fraud detection request"""
+
     transactions: List[TransactionFeatures]
 
 
 class BulkScoringResponse(BaseModel):
     """Bulk fraud detection response"""
+
     scores: List[FraudScoreResponse]
     total_latency_ms: float
 
@@ -102,7 +113,7 @@ async def health_check():
     return {
         "status": "healthy",
         "model_loaded": model is not None,
-        "expected_features": len(feature_columns)
+        "expected_features": len(feature_columns),
     }
 
 
@@ -110,7 +121,7 @@ async def health_check():
 async def predict_fraud(request: TransactionFeatures):
     """
     Single transaction fraud detection
-    
+
     Input features should be in order: V1, V2, ..., V28, Amount
     (matching the training data feature order)
     """
@@ -120,7 +131,10 @@ async def predict_fraud(request: TransactionFeatures):
     if len(request.features) != len(feature_columns):
         raise HTTPException(
             status_code=400,
-            detail=f"Expected {len(feature_columns)} features, got {len(request.features)}"
+            detail=(
+                f"Expected {len(feature_columns)} features, "
+                f"got {len(request.features)}"
+            ),
         )
 
     start_time = time.time()
@@ -150,7 +164,7 @@ async def predict_fraud(request: TransactionFeatures):
             is_fraud=bool(prediction),
             fraud_score=fraud_score,
             confidence=float(max(model.predict_proba(X_scaled)[0])),
-            latency_ms=latency_ms
+            latency_ms=latency_ms,
         )
 
     except Exception as e:
@@ -176,7 +190,10 @@ async def predict_fraud_bulk(request: BulkScoringRequest):
             if len(transaction.features) != len(feature_columns):
                 raise HTTPException(
                     status_code=400,
-                    detail=f"Expected {len(feature_columns)} features, got {len(transaction.features)}"
+                    detail=(
+                        f"Expected {len(feature_columns)} features, "
+                        f"got {len(transaction.features)}"
+                    ),
                 )
 
             # Predict
@@ -200,7 +217,7 @@ async def predict_fraud_bulk(request: BulkScoringRequest):
                     is_fraud=bool(prediction),
                     fraud_score=fraud_score,
                     confidence=float(max(model.predict_proba(X_scaled)[0])),
-                    latency_ms=latency_ms
+                    latency_ms=latency_ms,
                 )
             )
 
@@ -229,10 +246,11 @@ async def model_info():
         "n_features": len(feature_columns),
         "feature_columns": feature_columns,
         "model_path": str(MODEL_PATH),
-        "feature_order": "V1-V28 (normalized transaction features) + Amount"
+        "feature_order": "V1-V28 (normalized transaction features) + Amount",
     }
 
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run(app, host="0.0.0.0", port=8001)
