@@ -6,9 +6,8 @@ Redis-based feature store for real-time velocity features and caching
 import redis
 import json
 from typing import Dict, Optional, List
-from datetime import datetime, timedelta
 from functools import wraps
-import time
+
 
 class FeatureStore:
     """Redis-based feature store for fraud detection features"""
@@ -35,11 +34,11 @@ class FeatureStore:
         """
         Increment transaction count for a user within time window (seconds)
         Used for: detect rapid successive transactions
-        
+
         Args:
             user_id: User identifier
             time_window: Time window in seconds (default 5 minutes)
-        
+
         Returns:
             Current transaction count in the window
         """
@@ -56,7 +55,9 @@ class FeatureStore:
         count = self.redis_client.get(key)
         return int(count) if count else 0
 
-    def increment_ip_transaction_count(self, ip_address: str, time_window: int = 300) -> int:
+    def increment_ip_transaction_count(
+        self, ip_address: str, time_window: int = 300
+    ) -> int:
         """
         Track transaction count by IP address
         Used for: detect fraud from specific IP
@@ -74,7 +75,9 @@ class FeatureStore:
         count = self.redis_client.get(key)
         return int(count) if count else 0
 
-    def track_amount_velocity(self, user_id: str, amount: float, time_window: int = 300):
+    def track_amount_velocity(
+        self, user_id: str, amount: float, time_window: int = 300
+    ):
         """
         Track total amount spent in time window
         Used for: detect unusual spending patterns
@@ -108,7 +111,9 @@ class FeatureStore:
 
     # ============ Device Fingerprinting ============
 
-    def track_device(self, user_id: str, device_id: str, time_window: int = 7 * 24 * 3600):
+    def track_device(
+        self, user_id: str, device_id: str, time_window: int = 7 * 24 * 3600
+    ):
         """
         Track devices used by user
         Used for: detect new/suspicious devices
@@ -194,6 +199,7 @@ class FeatureStore:
 # Decorator for caching function results
 def cache_result(ttl: int = 300):
     """Decorator to cache function results in Redis"""
+
     def decorator(func):
         @wraps(func)
         def wrapper(*args, **kwargs):
@@ -209,6 +215,7 @@ def cache_result(ttl: int = 300):
             return result
 
         return wrapper
+
     return decorator
 
 

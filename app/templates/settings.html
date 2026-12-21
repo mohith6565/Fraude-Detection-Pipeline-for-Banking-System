@@ -234,24 +234,24 @@
             <h2 class="section-title">Change Password</h2>
             <div class="alert success" id="passwordSuccess">Password changed successfully!</div>
             <div class="alert error" id="passwordError"></div>
-            
+
             <form id="passwordForm">
                 <div class="form-group">
                     <label for="oldPassword">Current Password</label>
                     <input type="password" id="oldPassword" name="oldPassword" required>
                 </div>
-                
+
                 <div class="form-group">
                     <label for="newPassword">New Password</label>
                     <input type="password" id="newPassword" name="newPassword" required minlength="8">
                     <small>Must be at least 8 characters</small>
                 </div>
-                
+
                 <div class="form-group">
                     <label for="confirmPassword">Confirm New Password</label>
                     <input type="password" id="confirmPassword" name="confirmPassword" required minlength="8">
                 </div>
-                
+
                 <div class="button-group">
                     <button type="submit" class="btn btn-primary">Update Password</button>
                     <button type="reset" class="btn btn-secondary">Clear</button>
@@ -264,14 +264,14 @@
             <h2 class="section-title">Fraud Detection Preferences</h2>
             <div class="alert success" id="prefsSuccess">Preferences saved!</div>
             <div class="alert error" id="prefsError"></div>
-            
+
             <form id="preferencesForm">
                 <div class="form-group">
                     <label for="threshold">Personal Fraud Threshold</label>
                     <input type="range" id="threshold" name="threshold" min="0" max="100" value="{{ settings.fraud_threshold }}" style="width: 100%; accent-color: var(--accent);">
                     <small>Adjust sensitivity: 0 (very sensitive) to 100 (very lenient). Current: <span id="thresholdValue">{{ settings.fraud_threshold | int }}</span></small>
                 </div>
-                
+
                 <div class="form-group">
                     <label for="alertFrequency">Alert Frequency</label>
                     <select id="alertFrequency" name="alertFrequency">
@@ -290,23 +290,23 @@
                     </select>
                     <small>Choose your preferred display currency</small>
                 </div>
-                
+
                 <div class="toggle-group">
                     <label for="emailNotif">Email Notifications</label>
                     <div class="toggle{% if settings.notification_email %} active{% endif %}" id="emailToggle" onclick="toggleNotification('email')"></div>
                 </div>
-                
+
                 <div class="toggle-group">
                     <label for="smsNotif">SMS Notifications</label>
                     <div class="toggle{% if settings.notification_sms %} active{% endif %}" id="smsToggle" onclick="toggleNotification('sms')"></div>
                 </div>
-                
+
                 <div class="form-group" id="phoneGroup" style="display: {% if settings.notification_sms %}block{% else %}none{% endif %};">
                     <label for="phone">Phone Number</label>
                     <input type="tel" id="phone" name="phone" placeholder="+1 (555) 123-4567" value="{{ settings.phone_number or '' }}">
                     <small>Required for SMS notifications</small>
                 </div>
-                
+
                 <div class="button-group">
                     <button type="submit" class="btn btn-primary">Save Preferences</button>
                     <button type="reset" class="btn btn-secondary">Reset to Default</button>
@@ -319,11 +319,11 @@
             <h2 class="section-title">Two-Factor Authentication (2FA)</h2>
             <div class="alert success" id="2faSuccess"></div>
             <div class="alert error" id="2faError"></div>
-            
+
             <p style="color: rgba(229, 238, 247, 0.8); margin-bottom: 1.5rem;">
                 Two-factor authentication adds an extra layer of security by requiring a verification code in addition to your password.
             </p>
-            
+
             {% if twofa_enabled %}
             <div id="2faEnabled">
                 <p style="color: var(--success); margin-bottom: 1rem;">✓ Two-Factor Authentication is enabled</p>
@@ -347,12 +347,12 @@
                 <input type="email" value="{{ user_email }}" disabled style="background: rgba(94, 234, 212, 0.05);">
                 <small>Email address cannot be changed</small>
             </div>
-            
+
             <div class="form-group">
                 <label>Member Since</label>
                 <input type="text" value="{{ created_at }}" disabled style="background: rgba(94, 234, 212, 0.05);">
             </div>
-            
+
             <div class="form-group">
                 <label>Last Login</label>
                 <input type="text" value="{{ last_login }}" disabled style="background: rgba(94, 234, 212, 0.05);">
@@ -377,7 +377,7 @@
         function toggleNotification(type) {
             const toggle = document.getElementById(type + 'Toggle');
             toggle.classList.toggle('active');
-            
+
             if (type === 'sms') {
                 const phoneGroup = document.getElementById('phoneGroup');
                 phoneGroup.style.display = toggle.classList.contains('active') ? 'block' : 'none';
@@ -388,20 +388,20 @@
             e.preventDefault();
             const newPassword = document.getElementById('newPassword').value;
             const confirmPassword = document.getElementById('confirmPassword').value;
-            
+
             if (newPassword !== confirmPassword) {
                 document.getElementById('passwordError').textContent = 'Passwords do not match';
                 document.getElementById('passwordError').classList.add('show');
                 return;
             }
-            
+
             try {
                 const response = await fetch('/api/change-password', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ old_password: document.getElementById('oldPassword').value, new_password: newPassword })
                 });
-                
+
                 const data = await response.json();
                 if (data.success) {
                     document.getElementById('passwordSuccess').classList.add('show');
@@ -432,7 +432,7 @@
                         currency: document.getElementById('currency').value || 'INR'
                     })
                 });
-                
+
                 const data = await response.json();
                 if (data.success) {
                     document.getElementById('prefsSuccess').classList.add('show');

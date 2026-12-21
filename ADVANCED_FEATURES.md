@@ -1,7 +1,7 @@
 # Advanced Enterprise Features Guide
 
-**Version**: 2.0.0-enterprise  
-**Date**: January 2024  
+**Version**: 2.0.0-enterprise
+**Date**: January 2024
 **Status**: ✅ Production Ready
 
 ---
@@ -503,11 +503,11 @@ from app.observability_tracing import TimedOperation
 @app.post("/api/transactions/process")
 async def process_transaction(request: TransactionRequest):
     """Complete transaction with all advanced features"""
-    
+
     trace_id = str(uuid.uuid4())
-    
+
     with TimedOperation("full_transaction_processing") as timer:
-        
+
         # 1. Velocity check
         velocity_engine = get_velocity_engine()
         with TimedOperation("velocity_check") as v_timer:
@@ -518,24 +518,24 @@ async def process_transaction(request: TransactionRequest):
                 location=request.location
             )
         velocity_score = velocity_engine.get_anomaly_score(metrics)
-        
+
         # 2. ML prediction (with shadow model)
         ensemble = get_model_ensemble()
         features = extract_features(request)  # Your feature engineering
         with TimedOperation("ml_prediction") as ml_timer:
             prediction = ensemble.predict_with_shadow(features, request.transaction_id)
-        
+
         # 3. Decision logic
         fraud_score = (prediction["active_model"]["fraud_probability"] * 0.7 +
                       velocity_score * 0.3)
-        
+
         if fraud_score > 0.8:
             decision = "block"
         elif fraud_score > 0.5:
             decision = "flag"
         else:
             decision = "approve"
-        
+
         # 4. Record metrics
         from app.observability_tracing import record_transaction_end_to_end
         record_transaction_end_to_end(
@@ -546,7 +546,7 @@ async def process_transaction(request: TransactionRequest):
             amount=request.amount,
             is_fraud=(fraud_score > 0.5)
         )
-        
+
         return {
             "transaction_id": request.transaction_id,
             "decision": decision,
@@ -564,22 +564,22 @@ from app.kafka_config import get_kafka_consumer
 
 async def process_kafka_messages():
     """Kafka worker with full tracing"""
-    
+
     consumer = get_kafka_consumer()
-    
+
     async for message in consumer.consume_transactions_async():
         # Extract trace ID from Kafka headers
         trace_id = extract_trace_id_from_kafka_headers(message.headers)
-        
+
         try:
             with TraceContext(trace_id=trace_id, span_name="kafka_worker"):
-                
+
                 # Parse transaction
                 txn_data = json.loads(message.value)
-                
+
                 # Call ML service
                 ml_result = await call_ml_service(txn_data["features"])
-                
+
                 # Update database
                 transaction = save_transaction_result(
                     transaction_id=txn_data["transaction_id"],
@@ -587,11 +587,11 @@ async def process_kafka_messages():
                     decision=ml_result["decision"],
                     trace_id=trace_id
                 )
-                
+
                 # Create fraud alert if needed
                 if ml_result["decision"] != "approve":
                     create_fraud_alert(transaction, trace_id)
-        
+
         except Exception as e:
             logger.error(f"[ERROR] Worker failed: {e}", extra={"trace_id": trace_id})
             worker_processing_errors.inc()
@@ -705,6 +705,6 @@ if not trace_id:
 
 ---
 
-**Last Updated**: January 2024  
-**Maintained By**: Engineering Team  
+**Last Updated**: January 2024
+**Maintained By**: Engineering Team
 **Support**: See DEPLOYMENT_CHECKLIST.md for production deployment

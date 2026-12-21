@@ -7,8 +7,13 @@ from datetime import datetime, timedelta
 from typing import Optional
 from pathlib import Path
 
-from fastapi import FastAPI, Request, Depends
-from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, StreamingResponse
+from fastapi import FastAPI, Request
+from fastapi.responses import (
+    HTMLResponse,
+    RedirectResponse,
+    JSONResponse,
+    StreamingResponse,
+)
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -26,26 +31,15 @@ from app.database import (
 from app import auth
 from app import exchange
 from app import notifications
-from app import tasks
 from app.enterprise_integration import (
     init_enterprise_services,
-    publish_transaction_to_kafka,
-    publish_fraud_alert_to_kafka,
-    get_velocity_features,
-    cache_user_session,
-    get_user_session,
     get_enterprise_stats,
 )
-from app.velocity_engine import get_velocity_engine, VelocityMetrics
+from app.velocity_engine import get_velocity_engine
 from app.ingestion_gateway import router as ingestion_router, trace_middleware
-from app.mlops_engine import get_model_ensemble, ShadowModelResponse
+from app.mlops_engine import get_model_ensemble
 from app.observability_tracing import (
     TracingConfig,
-    TraceContext,
-    get_trace_logger,
-    record_transaction_end_to_end,
-    record_ml_prediction,
-    TimedOperation,
 )
 from prometheus_client import Counter, generate_latest, CONTENT_TYPE_LATEST
 import pyotp
@@ -60,24 +54,25 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_DIR = BASE_DIR / "app" / "templates"
 STATIC_DIR = BASE_DIR / "app" / "static"
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Initialize database
     init_db()
     logger.info("[INFO] Database initialized successfully")
-    
+
     # Initialize enterprise services
     init_enterprise_services()
     logger.info("[INFO] Enterprise services initialized")
-    
+
     # Initialize velocity engine
-    velocity_engine = get_velocity_engine()
+    get_velocity_engine()
     logger.info("[INFO] Velocity engine initialized")
-    
+
     # Initialize tracing
     TracingConfig.initialize()
     logger.info("[INFO] OpenTelemetry tracing initialized")
-    
+
     # Initialize ML model ensemble
     try:
         model_ensemble = get_model_ensemble()
@@ -85,9 +80,10 @@ async def lifespan(app: FastAPI):
         logger.info(f"[INFO] Model stats: {model_ensemble.get_model_stats()}")
     except Exception as e:
         logger.warning(f"[WARN] Could not load ML models: {e}")
-    
+
     seed_startup_data()
     yield
+
 
 app = FastAPI(title="Fraud Atlas", version="2.0.0-enterprise", lifespan=lifespan)
 
@@ -311,7 +307,9 @@ async def transactions_events():
 @app.post("/api/admin/inject-attack")
 async def api_admin_inject_attack(request: Request):
     if not is_authenticated(request) or not is_admin(request):
-        return JSONResponse({"success": False, "error": "auth required"}, status_code=401)
+        return JSONResponse(
+            {"success": False, "error": "auth required"}, status_code=401
+        )
 
     data = await request.json()
     count = int(data.get("count", 5)) if isinstance(data, dict) else 5
@@ -324,7 +322,9 @@ def serialize_transaction(tx: Transaction, currency: str = "INR") -> dict:
     display_amount = amount_val
     try:
         if currency and currency.upper() != "INR":
-            display_amount = exchange.convert_amount(amount_val, "INR", currency.upper())
+            display_amount = exchange.convert_amount(
+                amount_val, "INR", currency.upper()
+            )
     except Exception:
         display_amount = amount_val
 
@@ -370,7 +370,9 @@ def serialize_dispute(db, ticket: DisputeTicket) -> dict:
     try:
         raw_amount = float(transaction.amount) if transaction else 0.0
         if user_currency and user_currency.upper() != "INR":
-            display_amount = exchange.convert_amount(raw_amount, "INR", user_currency.upper())
+            display_amount = exchange.convert_amount(
+                raw_amount, "INR", user_currency.upper()
+            )
         else:
             display_amount = raw_amount
     except Exception:
@@ -467,7 +469,9 @@ def get_user_disputes_from_db(db, user_id: int) -> list:
 
 
 def get_recent_fraud_alerts(db, limit: int = 12) -> list:
-    alerts = db.query(FraudAlert).order_by(FraudAlert.timestamp.desc()).limit(limit).all()
+    alerts = (
+        db.query(FraudAlert).order_by(FraudAlert.timestamp.desc()).limit(limit).all()
+    )
     return [serialize_alert(db, alert) for alert in alerts]
 
 
@@ -491,7 +495,14 @@ def get_last_login(db, user: User) -> Optional[str]:
     return format_datetime(entry.timestamp) if entry else None
 
 
-def create_audit_log(db, admin_id: Optional[int], action: str, resource: str, details: str, ip_address: Optional[str] = None):
+def create_audit_log(
+    db,
+    admin_id: Optional[int],
+    action: str,
+    resource: str,
+    details: str,
+    ip_address: Optional[str] = None,
+):
     log = AuditLog(
         admin_id=admin_id,
         action=action,
@@ -571,7 +582,10 @@ def create_demo_alerts(db, limit: int = 12):
             user_id=user.id if user else None,
             fraud_type=random.choice(fraud_types),
             severity=random.choice(severities),
-            details=f"Suspicious transaction pattern detected for {user.email if user else 'an account'}.",
+            details=(
+                "Suspicious transaction pattern detected for "
+                f"{user.email if user else 'an account'}."
+            ),
             timestamp=datetime.now() - timedelta(minutes=5 * i),
             resolved=False,
         )
@@ -584,9 +598,13 @@ def seed_startup_data():
     try:
         with get_db_context() as db:
             if not db.query(User).filter_by(email="user@example.com").first():
-                auth.create_user(db, "user@example.com", "password123", "John Doe", role="user")
+                auth.create_user(
+                    db, "user@example.com", "password123", "John Doe", role="user"
+                )
             if not db.query(User).filter_by(email="admin@example.com").first():
-                auth.create_user(db, "admin@example.com", "admin123", "Admin User", role="admin")
+                auth.create_user(
+                    db, "admin@example.com", "admin123", "Admin User", role="admin"
+                )
     except Exception as e:
         logger.warning(f"[WARN] Could not seed startup data: {e}")
 
@@ -612,6 +630,7 @@ def signup_page(request: Request) -> HTMLResponse:
         context={"page_title": "Create Account - Fraud Atlas"},
     )
 
+
 @app.post("/api/auth/login")
 async def api_login(request: Request):
     data = await request.json()
@@ -630,7 +649,10 @@ async def api_login(request: Request):
         twof = db.query(TwoFactorAuth).filter_by(user_id=user.id).first()
         if twof and twof.is_enabled:
             if not totp_token or not auth.verify_totp_for_user(db, user, totp_token):
-                return {"success": False, "error": "Two-factor authentication required or invalid token"}
+                return {
+                    "success": False,
+                    "error": "Two-factor authentication required or invalid token",
+                }
 
         session_id = create_session(email, user.role)
         create_audit_log(db, user.id, "login", user.email, "User signed in")
@@ -687,8 +709,14 @@ def dashboard(request: Request) -> HTMLResponse:
 
     flagged_count = sum(1 for tx in transactions if tx["status"] == "Flagged")
     approved_count = sum(1 for tx in transactions if tx["status"] == "Approved")
-    avg_score = round(sum(tx["fraud_score"] for tx in transactions) / len(transactions), 1) if transactions else 0
-    approval_rate = round((approved_count / len(transactions)) * 100, 1) if transactions else 0
+    avg_score = (
+        round(sum(tx["fraud_score"] for tx in transactions) / len(transactions), 1)
+        if transactions
+        else 0
+    )
+    approval_rate = (
+        round((approved_count / len(transactions)) * 100, 1) if transactions else 0
+    )
 
     return templates.TemplateResponse(
         request=request,
@@ -712,8 +740,14 @@ def admin_dashboard(request: Request) -> HTMLResponse:
     user = get_current_user(request)
     with get_db_context() as db:
         total_transactions = db.query(Transaction).count()
-        fraud_detected = db.query(Transaction).filter(Transaction.status == "Flagged").count()
-        detection_rate = round((fraud_detected / total_transactions) * 100, 1) if total_transactions else 0.0
+        fraud_detected = (
+            db.query(Transaction).filter(Transaction.status == "Flagged").count()
+        )
+        detection_rate = (
+            round((fraud_detected / total_transactions) * 100, 1)
+            if total_transactions
+            else 0.0
+        )
         false_positive_rate = round(max(0.0, min(12.0, fraud_detected * 0.08)), 1)
         alerts = get_recent_fraud_alerts(db, 12)
 
@@ -740,9 +774,13 @@ def admin_dashboard(request: Request) -> HTMLResponse:
 @app.get("/api/admin/disputes")
 def api_admin_disputes(request: Request):
     if not is_authenticated(request) or not is_admin(request):
-        return JSONResponse({"success": False, "error": "auth required"}, status_code=401)
+        return JSONResponse(
+            {"success": False, "error": "auth required"}, status_code=401
+        )
     with get_db_context() as db:
-        tickets = db.query(DisputeTicket).order_by(DisputeTicket.created_at.desc()).all()
+        tickets = (
+            db.query(DisputeTicket).order_by(DisputeTicket.created_at.desc()).all()
+        )
         disputes = [serialize_dispute(db, t) for t in tickets]
     return {"success": True, "disputes": disputes}
 
@@ -750,7 +788,9 @@ def api_admin_disputes(request: Request):
 @app.post("/api/admin/resolve-dispute")
 async def api_admin_resolve(request: Request):
     if not is_authenticated(request) or not is_admin(request):
-        return JSONResponse({"success": False, "error": "auth required"}, status_code=401)
+        return JSONResponse(
+            {"success": False, "error": "auth required"}, status_code=401
+        )
     data = await request.json()
     ticket_id = data.get("ticket_id")
     resolution = data.get("resolution", "Resolved")
@@ -766,27 +806,29 @@ async def api_admin_resolve(request: Request):
             user = ticket.user
             settings = user.settings if user else None
             if user and settings and settings.notification_email:
-                notifications.send_email_async(user.email, f"Dispute {ticket.ticket_id} resolved", resolution)
+                notifications.send_email_async(
+                    user.email, f"Dispute {ticket.ticket_id} resolved", resolution
+                )
         except Exception:
             pass
     return {"success": True}
 
 
 # Prometheus metrics endpoint
-REQUEST_COUNT = Counter('fraud_atlas_requests_total', 'Total HTTP requests')
+REQUEST_COUNT = Counter("fraud_atlas_requests_total", "Total HTTP requests")
 
 
-@app.get('/health')
+@app.get("/health")
 async def health_check():
     """Health check endpoint for Kubernetes and load balancers"""
     try:
         # Check database
         with get_db_context() as db:
             db.query(User).limit(1).first()
-        
+
         # Get enterprise service stats
         stats = get_enterprise_stats()
-        
+
         return {
             "status": "healthy",
             "timestamp": datetime.utcnow().isoformat(),
@@ -800,9 +842,9 @@ async def health_check():
         }, 503
 
 
-@app.get('/metrics')
+@app.get("/metrics")
 def metrics_endpoint():
-    return generate_latest(), 200, { 'Content-Type': CONTENT_TYPE_LATEST }
+    return generate_latest(), 200, {"Content-Type": CONTENT_TYPE_LATEST}
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -818,6 +860,7 @@ def serve_home(request: Request) -> HTMLResponse:
 
 # ====== NEW ROUTES ======
 
+
 # Analytics Endpoints
 @app.get("/api/analytics/detection-rate")
 def get_detection_rate():
@@ -830,11 +873,24 @@ def get_detection_rate():
             day = today - timedelta(days=offset)
             start = datetime(day.year, day.month, day.day)
             end = start + timedelta(days=1)
-            total = db.query(Transaction).filter(Transaction.timestamp >= start, Transaction.timestamp < end).count()
-            flagged = db.query(Transaction).filter(Transaction.timestamp >= start, Transaction.timestamp < end, Transaction.status == "Flagged").count()
+            total = (
+                db.query(Transaction)
+                .filter(Transaction.timestamp >= start, Transaction.timestamp < end)
+                .count()
+            )
+            flagged = (
+                db.query(Transaction)
+                .filter(
+                    Transaction.timestamp >= start,
+                    Transaction.timestamp < end,
+                    Transaction.status == "Flagged",
+                )
+                .count()
+            )
             dates.append(day.strftime("%a"))
             rates.append(round((flagged / total) * 100, 1) if total else 0.0)
         return {"dates": dates, "rates": rates}
+
 
 @app.get("/api/analytics/fraud-by-type")
 def get_fraud_by_type():
@@ -855,6 +911,7 @@ def get_fraud_by_type():
             "types": fraud_types,
             "counts": [counts.get(fraud_type, 0) for fraud_type in fraud_types],
         }
+
 
 # Settings Endpoints
 @app.get("/settings", response_class=HTMLResponse)
@@ -930,8 +987,14 @@ def analytics_page(request: Request) -> HTMLResponse:
 
     with get_db_context() as db:
         total_transactions = db.query(Transaction).count()
-        fraud_detected = db.query(Transaction).filter(Transaction.status == "Flagged").count()
-        detection_rate = round((fraud_detected / total_transactions) * 100, 1) if total_transactions else 0.0
+        fraud_detected = (
+            db.query(Transaction).filter(Transaction.status == "Flagged").count()
+        )
+        detection_rate = (
+            round((fraud_detected / total_transactions) * 100, 1)
+            if total_transactions
+            else 0.0
+        )
         fraud_type_counts = {
             "Card-Not-Present": 0,
             "Account Takeover": 0,
@@ -940,7 +1003,9 @@ def analytics_page(request: Request) -> HTMLResponse:
             "Mule Transfer": 0,
         }
         for alert in db.query(FraudAlert).all():
-            fraud_type_counts[alert.fraud_type] = fraud_type_counts.get(alert.fraud_type, 0) + 1
+            fraud_type_counts[alert.fraud_type] = (
+                fraud_type_counts.get(alert.fraud_type, 0) + 1
+            )
 
         today = datetime.now().date()
         trend_labels = []
@@ -956,11 +1021,17 @@ def analytics_page(request: Request) -> HTMLResponse:
             )
             daily_flagged = (
                 db.query(Transaction)
-                .filter(Transaction.timestamp >= start, Transaction.timestamp < end, Transaction.status == "Flagged")
+                .filter(
+                    Transaction.timestamp >= start,
+                    Transaction.timestamp < end,
+                    Transaction.status == "Flagged",
+                )
                 .count()
             )
             trend_labels.append(day.strftime("%a"))
-            trend_rates.append(round((daily_flagged / daily_total) * 100, 1) if daily_total else 0.0)
+            trend_rates.append(
+                round((daily_flagged / daily_total) * 100, 1) if daily_total else 0.0
+            )
 
     return templates.TemplateResponse(
         request=request,
@@ -970,7 +1041,11 @@ def analytics_page(request: Request) -> HTMLResponse:
             "total_transactions": total_transactions,
             "fraud_detected": fraud_detected,
             "detection_rate": detection_rate,
-            "false_positive_rate": round((fraud_detected / total_transactions) * 4, 1) if total_transactions else 0.0,
+            "false_positive_rate": (
+                round((fraud_detected / total_transactions) * 4, 1)
+                if total_transactions
+                else 0.0
+            ),
             "avg_latency_ms": 42,
             "model_precision": 92.1,
             "model_recall": 88.7,
@@ -1020,7 +1095,9 @@ def two_factor_setup(request: Request) -> HTMLResponse:
 async def api_confirm_2fa(request: Request):
     user = get_current_user(request)
     if not user:
-        return JSONResponse({"success": False, "error": "Authentication required"}, status_code=401)
+        return JSONResponse(
+            {"success": False, "error": "Authentication required"}, status_code=401
+        )
 
     data = await request.json()
     token = data.get("token", "")
@@ -1028,7 +1105,9 @@ async def api_confirm_2fa(request: Request):
     with get_db_context() as db:
         if not auth.confirm_2fa_for_user(db, user, token):
             return {"success": False, "error": "Invalid verification code"}
-        create_audit_log(db, user.id, "2fa_enable", user.email, "Two-factor authentication enabled")
+        create_audit_log(
+            db, user.id, "2fa_enable", user.email, "Two-factor authentication enabled"
+        )
         twof = db.query(TwoFactorAuth).filter_by(user_id=user.id).first()
         backup_codes = []
         try:
@@ -1042,11 +1121,15 @@ async def api_confirm_2fa(request: Request):
 async def api_disable_2fa(request: Request):
     user = get_current_user(request)
     if not user:
-        return JSONResponse({"success": False, "error": "Authentication required"}, status_code=401)
+        return JSONResponse(
+            {"success": False, "error": "Authentication required"}, status_code=401
+        )
 
     with get_db_context() as db:
         auth.disable_2fa_for_user(db, user)
-        create_audit_log(db, user.id, "2fa_disable", user.email, "Two-factor authentication disabled")
+        create_audit_log(
+            db, user.id, "2fa_disable", user.email, "Two-factor authentication disabled"
+        )
         return {"success": True}
 
 
@@ -1054,7 +1137,9 @@ async def api_disable_2fa(request: Request):
 async def change_password(request: Request):
     user = get_current_user(request)
     if not user:
-        return JSONResponse({"success": False, "error": "Authentication required"}, status_code=401)
+        return JSONResponse(
+            {"success": False, "error": "Authentication required"}, status_code=401
+        )
 
     data = await request.json()
     old_password = data.get("old_password", "")
@@ -1067,7 +1152,9 @@ async def change_password(request: Request):
 
         user_record.password = auth.hash_password(new_password)
         db.commit()
-        create_audit_log(db, user.id, "password_change", user.email, "User changed password")
+        create_audit_log(
+            db, user.id, "password_change", user.email, "User changed password"
+        )
         return {"success": True}
 
 
@@ -1075,20 +1162,34 @@ async def change_password(request: Request):
 async def update_preferences(request: Request):
     user = get_current_user(request)
     if not user:
-        return JSONResponse({"success": False, "error": "Authentication required"}, status_code=401)
+        return JSONResponse(
+            {"success": False, "error": "Authentication required"}, status_code=401
+        )
 
     data = await request.json()
 
     with get_db_context() as db:
         settings = get_user_settings(db, user.id)
-        settings.fraud_threshold = float(data.get("fraud_threshold", settings.fraud_threshold))
+        settings.fraud_threshold = float(
+            data.get("fraud_threshold", settings.fraud_threshold)
+        )
         settings.alert_frequency = data.get("alert_frequency", settings.alert_frequency)
-        settings.notification_email = bool(data.get("notification_email", settings.notification_email))
-        settings.notification_sms = bool(data.get("notification_sms", settings.notification_sms))
+        settings.notification_email = bool(
+            data.get("notification_email", settings.notification_email)
+        )
+        settings.notification_sms = bool(
+            data.get("notification_sms", settings.notification_sms)
+        )
         settings.phone_number = data.get("phone_number")
         settings.currency = data.get("currency", settings.currency)
         db.commit()
-        create_audit_log(db, user.id, "preferences_update", user.email, "Updated fraud and alert preferences")
+        create_audit_log(
+            db,
+            user.id,
+            "preferences_update",
+            user.email,
+            "Updated fraud and alert preferences",
+        )
         return {"success": True}
 
 
@@ -1096,7 +1197,9 @@ async def update_preferences(request: Request):
 async def file_dispute(request: Request):
     user = get_current_user(request)
     if not user:
-        return JSONResponse({"success": False, "error": "Authentication required"}, status_code=401)
+        return JSONResponse(
+            {"success": False, "error": "Authentication required"}, status_code=401
+        )
 
     data = await request.json()
     transaction_id = data.get("transaction_id")
@@ -1104,7 +1207,11 @@ async def file_dispute(request: Request):
     description = data.get("description")
 
     with get_db_context() as db:
-        transaction = db.query(Transaction).filter_by(user_id=user.id, transaction_id=transaction_id).first()
+        transaction = (
+            db.query(Transaction)
+            .filter_by(user_id=user.id, transaction_id=transaction_id)
+            .first()
+        )
         if not transaction:
             return {"success": False, "error": "Transaction not found"}
 
@@ -1118,15 +1225,33 @@ async def file_dispute(request: Request):
         )
         db.add(ticket)
         db.commit()
-        create_audit_log(db, user.id, "dispute_created", transaction.transaction_id, f"Filed dispute for {transaction.transaction_id}")
+        create_audit_log(
+            db,
+            user.id,
+            "dispute_created",
+            transaction.transaction_id,
+            f"Filed dispute for {transaction.transaction_id}",
+        )
         # send notification asynchronously
         try:
             settings = get_user_settings(db, user.id)
             if settings.notification_email and settings.phone_number:
-                notifications.send_email_async(user.email, "Dispute filed", f"Your dispute {ticket.ticket_id} was filed for transaction {transaction.transaction_id}.")
-                notifications.send_sms_async(settings.phone_number, f"Dispute {ticket.ticket_id} filed")
+                notifications.send_email_async(
+                    user.email,
+                    "Dispute filed",
+                    f"Your dispute {ticket.ticket_id} was filed for "
+                    f"transaction {transaction.transaction_id}.",
+                )
+                notifications.send_sms_async(
+                    settings.phone_number, f"Dispute {ticket.ticket_id} filed"
+                )
             elif settings.notification_email:
-                notifications.send_email_async(user.email, "Dispute filed", f"Your dispute {ticket.ticket_id} was filed for transaction {transaction.transaction_id}.")
+                notifications.send_email_async(
+                    user.email,
+                    "Dispute filed",
+                    f"Your dispute {ticket.ticket_id} was filed for "
+                    f"transaction {transaction.transaction_id}.",
+                )
         except Exception:
             pass
 
@@ -1137,21 +1262,33 @@ async def file_dispute(request: Request):
 async def update_dispute(request: Request):
     user = get_current_user(request)
     if not user:
-        return JSONResponse({"success": False, "error": "Authentication required"}, status_code=401)
+        return JSONResponse(
+            {"success": False, "error": "Authentication required"}, status_code=401
+        )
 
     data = await request.json()
     ticket_id = data.get("ticket_id")
     resolution = data.get("resolution")
 
     with get_db_context() as db:
-        ticket = db.query(DisputeTicket).filter_by(ticket_id=ticket_id, user_id=user.id).first()
+        ticket = (
+            db.query(DisputeTicket)
+            .filter_by(ticket_id=ticket_id, user_id=user.id)
+            .first()
+        )
         if not ticket:
             return {"success": False, "error": "Dispute ticket not found"}
 
         ticket.resolution = resolution or "Additional user update submitted"
         ticket.status = "reviewing" if ticket.status != "resolved" else ticket.status
         db.commit()
-        create_audit_log(db, user.id, "dispute_updated", ticket.ticket_id, "User updated dispute case")
+        create_audit_log(
+            db,
+            user.id,
+            "dispute_updated",
+            ticket.ticket_id,
+            "User updated dispute case",
+        )
         return {"success": True}
 
 
@@ -1159,7 +1296,9 @@ async def update_dispute(request: Request):
 async def delete_account(request: Request):
     user = get_current_user(request)
     if not user:
-        return JSONResponse({"success": False, "error": "Authentication required"}, status_code=401)
+        return JSONResponse(
+            {"success": False, "error": "Authentication required"}, status_code=401
+        )
 
     with get_db_context() as db:
         db.query(DisputeTicket).filter_by(user_id=user.id).delete()
@@ -1183,11 +1322,17 @@ async def delete_account(request: Request):
 def metrics() -> dict:
     with get_db_context() as db:
         total_transactions = db.query(Transaction).count()
-        fraud_detected = db.query(Transaction).filter(Transaction.status == "Flagged").count()
+        fraud_detected = (
+            db.query(Transaction).filter(Transaction.status == "Flagged").count()
+        )
         return {
             "total_transactions": total_transactions,
             "fraud_detected": fraud_detected,
-            "fraud_rate": round((fraud_detected / total_transactions) * 100, 1) if total_transactions else 0.0,
+            "fraud_rate": (
+                round((fraud_detected / total_transactions) * 100, 1)
+                if total_transactions
+                else 0.0
+            ),
         }
 
 
@@ -1195,12 +1340,45 @@ def metrics() -> dict:
 def overview() -> dict:
     return {
         "stack": [
-            {"name": "Apache Kafka", "role": "ingestion firehose", "detail": "Decouples producers from downstream scoring and absorbs traffic spikes."},
-            {"name": "Spark Streaming", "role": "feature engineering", "detail": "Maintains rolling counts, velocity windows, and geo-distance features."},
-            {"name": "FastAPI", "role": "inference API", "detail": "Serves predictions with low overhead and clean async-ready routes."},
-            {"name": "Redis", "role": "hot feature cache", "detail": "Stores recent activity for fast lookups during scoring."},
-            {"name": "Prometheus + Evidently", "role": "monitoring", "detail": "Tracks latency, model drift, and score distribution shifts."},
-            {"name": "Docker + Kubernetes", "role": "deployment", "detail": "Packages and scales the system in production."},
+            {
+                "name": "Apache Kafka",
+                "role": "ingestion firehose",
+                "detail": (
+                    "Decouples producers from downstream scoring "
+                    "and absorbs traffic spikes."
+                ),
+            },
+            {
+                "name": "Spark Streaming",
+                "role": "feature engineering",
+                "detail": (
+                    "Maintains rolling counts, velocity windows, "
+                    "and geo-distance features."
+                ),
+            },
+            {
+                "name": "FastAPI",
+                "role": "inference API",
+                "detail": (
+                    "Serves predictions with low overhead "
+                    "and clean async-ready routes."
+                ),
+            },
+            {
+                "name": "Redis",
+                "role": "hot feature cache",
+                "detail": "Stores recent activity for fast lookups during scoring.",
+            },
+            {
+                "name": "Prometheus + Evidently",
+                "role": "monitoring",
+                "detail": "Tracks latency, model drift, and score distribution shifts.",
+            },
+            {
+                "name": "Docker + Kubernetes",
+                "role": "deployment",
+                "detail": "Packages and scales the system in production.",
+            },
         ],
         "fraud_types": [
             "card_not_present",
