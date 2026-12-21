@@ -19,8 +19,17 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+
 # Database setup - Support both SQLite (dev) and PostgreSQL (prod)
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./fraud_atlas.db")
+def _normalize_database_url(database_url: str) -> str:
+    if database_url.startswith("postgresql://"):
+        return database_url.replace("postgresql://", "postgresql+psycopg2://", 1)
+    return database_url
+
+
+DATABASE_URL = _normalize_database_url(
+    os.getenv("DATABASE_URL", "sqlite:///./fraud_atlas.db")
+)
 
 # Create engine with appropriate pool settings based on DB type
 if "postgresql" in DATABASE_URL:
