@@ -17,9 +17,7 @@ def test_batch_ingest_publishes_each_matching_event(monkeypatch):
             self.published.append(event)
 
     producer = Producer()
-    monkeypatch.setattr(
-        ingestion_gateway, "get_kafka_producer", lambda: producer
-    )
+    monkeypatch.setattr(ingestion_gateway, "get_kafka_producer", lambda: producer)
     transactions = [
         ingestion_gateway.TransactionRequest(
             user_id="user-1",
