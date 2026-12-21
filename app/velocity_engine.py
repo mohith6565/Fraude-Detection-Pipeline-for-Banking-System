@@ -6,8 +6,7 @@ Implements sophisticated fraud detection patterns
 
 import redis
 import time
-from typing import Dict, List, Tuple, Optional
-from datetime import datetime, timedelta
+from typing import Tuple, Optional
 from dataclasses import dataclass
 import logging
 
@@ -17,6 +16,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class VelocityMetrics:
     """Velocity metrics for a transaction"""
+
     user_txn_count_60s: int  # Transactions in last 60 seconds
     user_txn_count_24h: int  # Transactions in last 24 hours
     distinct_cards_per_ip_10m: int  # Distinct cards from IP in 10min
@@ -61,14 +61,14 @@ class VelocityEngine:
         """
         Record a transaction in sliding window counters
         Uses sorted sets where score = timestamp, member = transaction identifier
-        
+
         Args:
             user_id: User identifier
             card_number: Card used (last 4 digits)
             ip_address: Source IP
             location: Geographic location
             timestamp: Unix timestamp (default: now)
-            
+
         Returns:
             True if recorded successfully
         """
@@ -120,11 +120,11 @@ class VelocityEngine:
         """
         Get number of transactions for user within time window using sorted set range
         Time complexity: O(log N) where N = total transactions
-        
+
         Args:
             user_id: User identifier
             window_seconds: Look-back window in seconds
-            
+
         Returns:
             Transaction count in window
         """
@@ -141,14 +141,16 @@ class VelocityEngine:
             logger.error(f"[ERROR] Failed to get user transaction count: {e}")
             return 0
 
-    def get_distinct_cards_per_ip(self, ip_address: str, window_seconds: int = 600) -> int:
+    def get_distinct_cards_per_ip(
+        self, ip_address: str, window_seconds: int = 600
+    ) -> int:
         """
         Get number of distinct card numbers used from an IP in time window
-        
+
         Args:
             ip_address: Source IP address
             window_seconds: Look-back window (default 10min)
-            
+
         Returns:
             Distinct card count
         """
@@ -172,14 +174,16 @@ class VelocityEngine:
             logger.error(f"[ERROR] Failed to get distinct cards per IP: {e}")
             return 0
 
-    def get_distinct_ips_per_user(self, user_id: str, window_seconds: int = 86400) -> int:
+    def get_distinct_ips_per_user(
+        self, user_id: str, window_seconds: int = 86400
+    ) -> int:
         """
         Get number of distinct IPs used by user in time window
-        
+
         Args:
             user_id: User identifier
             window_seconds: Look-back window (default 24h)
-            
+
         Returns:
             Distinct IP count
         """
@@ -213,13 +217,13 @@ class VelocityEngine:
         """
         Check if user could have physically traveled between locations
         Uses Haversine formula to calculate distance
-        
+
         Args:
             user_id: User identifier
             current_location: Current transaction location
             current_timestamp: Current transaction time
             speed_threshold_kmh: Maximum realistic travel speed
-            
+
         Returns:
             (is_impossible_travel: bool, risk_score: 0.0-1.0)
         """
@@ -312,7 +316,7 @@ class VelocityEngine:
         """
         Get comprehensive velocity metrics for fraud scoring
         All sub-millisecond operations
-        
+
         Returns:
             VelocityMetrics dataclass with all computed metrics
         """
@@ -321,12 +325,18 @@ class VelocityEngine:
 
         try:
             # Record this transaction
-            self.record_transaction(user_id, card_number, ip_address, location, timestamp)
+            self.record_transaction(
+                user_id, card_number, ip_address, location, timestamp
+            )
 
             # Get all metrics (can be parallelized with pipeline)
             user_txn_60s = self.get_user_transaction_count(user_id, window_seconds=60)
-            user_txn_24h = self.get_user_transaction_count(user_id, window_seconds=86400)
-            distinct_cards = self.get_distinct_cards_per_ip(ip_address, window_seconds=600)
+            user_txn_24h = self.get_user_transaction_count(
+                user_id, window_seconds=86400
+            )
+            distinct_cards = self.get_distinct_cards_per_ip(
+                ip_address, window_seconds=600
+            )
             distinct_ips = self.get_distinct_ips_per_user(user_id, window_seconds=86400)
 
             # Check impossible travel
@@ -370,10 +380,10 @@ class VelocityEngine:
         """
         Calculate anomaly score (0.0-1.0) based on velocity metrics
         Higher score = more anomalous/risky
-        
+
         Args:
             metrics: VelocityMetrics from get_velocity_metrics
-            
+
         Returns:
             Anomaly score 0.0-1.0
         """

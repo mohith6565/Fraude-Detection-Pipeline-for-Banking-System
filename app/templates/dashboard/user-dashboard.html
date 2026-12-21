@@ -286,24 +286,24 @@
                 const status = row.cells[5].textContent.trim();
                 return status === 'Flagged';
             }).length;
-            
+
             const scores = Array.from(rows).map(row => {
                 const scoreText = row.cells[4].textContent.trim();
                 return parseInt(scoreText.match(/\d+/)[0]);
             });
-            
+
             const avgScore = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
             const approvalRate = Math.round(((rows.length - flagged) / rows.length) * 100);
-            
+
             document.getElementById('flaggedCount').textContent = flagged;
             document.getElementById('avgScore').textContent = avgScore;
             document.getElementById('approvalRate').textContent = approvalRate + '%';
         }
-        
+
         function exportData() {
             const table = document.querySelector('.transactions-table table');
             let csv = 'Transaction ID,Merchant,Location,Amount,Fraud Score,Status,Time\n';
-            
+
             document.querySelectorAll('.transactions-table tbody tr').forEach(row => {
                 const cells = Array.from(row.cells).map(cell => {
                     let text = cell.textContent.trim();
@@ -315,7 +315,7 @@
                 });
                 csv += cells.join(',') + '\n';
             });
-            
+
             const blob = new Blob([csv], { type: 'text/csv' });
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -324,11 +324,11 @@
             a.click();
             window.URL.revokeObjectURL(url);
         }
-        
+
         function refreshData() {
             location.reload();
         }
-        
+
         // Update stats on page load
         updateStats();
     </script>

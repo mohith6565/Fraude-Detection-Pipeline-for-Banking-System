@@ -16,7 +16,9 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     return pwd_context.verify(plain_password, hashed_password)
 
 
-def create_user(db, email: str, password: str, name: str, role: str = "user") -> Optional[User]:
+def create_user(
+    db, email: str, password: str, name: str, role: str = "user"
+) -> Optional[User]:
     email = email.lower()
     existing = db.query(User).filter_by(email=email).first()
     if existing:

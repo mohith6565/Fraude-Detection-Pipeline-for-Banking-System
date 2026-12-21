@@ -46,3 +46,6 @@ line-length = 88
 [tool.ruff]
 line-length = 88
 target-version = "py312"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
