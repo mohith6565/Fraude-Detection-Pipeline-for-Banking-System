@@ -41,4 +41,5 @@ def send_sms_async(phone: str, message: str):
     # Stub: integrate with Twilio or other SMS provider
     def _send(phone, message):
         print(f"[notifications] SMS to {phone}: {message}")
+
     _executor.submit(_send, phone, message)

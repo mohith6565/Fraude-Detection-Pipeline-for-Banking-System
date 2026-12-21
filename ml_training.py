@@ -12,8 +12,6 @@ from sklearn.metrics import (
     classification_report,
     confusion_matrix,
     roc_auc_score,
-    roc_curve,
-    precision_recall_curve,
     f1_score,
 )
 import xgboost as xgb
@@ -62,7 +60,9 @@ def generate_synthetic_dataset(n_samples=284807):
     features = np.random.randn(n_samples, 28)
 
     # Create fraud patterns
-    fraud_indices = np.random.choice(n_samples, size=int(n_samples * 0.0017), replace=False)
+    fraud_indices = np.random.choice(
+        n_samples, size=int(n_samples * 0.0017), replace=False
+    )
     labels = np.zeros(n_samples)
     labels[fraud_indices] = 1
 
@@ -71,9 +71,7 @@ def generate_synthetic_dataset(n_samples=284807):
         features[idx, :5] = np.random.uniform(-3, 3, 5)  # Different amount distribution
         features[idx, 5:10] = np.random.uniform(1, 5, 5)  # Different time patterns
 
-    df = pd.DataFrame(
-        features, columns=[f"V{i}" for i in range(1, 29)]
-    )
+    df = pd.DataFrame(features, columns=[f"V{i}" for i in range(1, 29)])
     df["Amount"] = np.random.exponential(50, n_samples)
     df["Amount"][fraud_indices] = np.random.exponential(200, len(fraud_indices))
     df["Class"] = labels
@@ -92,7 +90,10 @@ def load_dataset(csv_path=None):
         df = generate_synthetic_dataset()
 
     print(f"[INFO] Dataset shape: {df.shape}")
-    print(f"[INFO] Fraud samples: {(df['Class'] == 1).sum()} ({(df['Class'] == 1).sum() / len(df) * 100:.2f}%)")
+    print(
+        f"[INFO] Fraud samples: {(df['Class'] == 1).sum()} "
+        f"({(df['Class'] == 1).sum() / len(df) * 100:.2f}%)"
+    )
     print(f"[INFO] Legitimate samples: {(df['Class'] == 0).sum()}")
 
     return df
@@ -184,7 +185,9 @@ def evaluate_model(model, X_train, X_test, y_train, y_test, feature_columns):
     print(f"Test AUC-ROC:        {test_auc:.4f}")
 
     print("\nTest Set Classification Report:")
-    print(classification_report(y_test, y_test_pred, target_names=["Legitimate", "Fraud"]))
+    print(
+        classification_report(y_test, y_test_pred, target_names=["Legitimate", "Fraud"])
+    )
 
     print("\nConfusion Matrix (Test Set):")
     cm = confusion_matrix(y_test, y_test_pred)
