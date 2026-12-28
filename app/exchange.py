@@ -6,7 +6,7 @@ from typing import Dict, Optional
 _cache = {"rates": {}, "timestamp": 0}
 CACHE_TTL = 60 * 30  # 30 minutes
 
-API_URL = "https://api.exchangerate.host/latest"
+API_URL = "https://allratestoday.com/api/compat/exchangerate-host/latest"
 
 
 def fetch_rates(base: str = "INR") -> Dict[str, float]:
